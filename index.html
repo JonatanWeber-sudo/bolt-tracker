@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>BOLT Tracker</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:wght@300;400;500&display=swap');
+
+:root {
+  --bg: #080a0f;
+  --surface: #0f1219;
+  --surface2: #161b26;
+  --border: #1e2535;
+  --accent: #00d4ff;
+  --accent2: #ff6b35;
+  --green: #00ff88;
+  --yellow: #ffd600;
+  --red: #ff3b5c;
+  --text: #e8edf5;
+  --muted: #4a5568;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'DM Mono', monospace;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 60% 40% at 20% 0%, rgba(0,212,255,0.06) 0%, transparent 60%),
+    radial-gradient(ellipse 40% 30% at 80% 100%, rgba(255,107,53,0.05) 0%, transparent 60%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.app { position: relative; z-index: 1; max-width: 480px; margin: 0 auto; padding: 20px 16px 40px; }
+
+/* Header */
+.header { text-align: center; margin-bottom: 32px; padding-top: 8px; }
+.header h1 {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 52px;
+  letter-spacing: 4px;
+  background: linear-gradient(135deg, var(--accent), var(--green));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  line-height: 1;
+}
+.header .sub { color: var(--muted); font-size: 10px; letter-spacing: 3px; text-transform: uppercase; margin-top: 4px; }
+
+/* Tabs */
+.tabs { display: flex; gap: 4px; margin-bottom: 24px; background: var(--surface); border-radius: 12px; padding: 4px; }
+.tab {
+  flex: 1; padding: 10px 4px; text-align: center; cursor: pointer;
+  border-radius: 9px; font-size: 10px; letter-spacing: 1px; text-transform: uppercase;
+  color: var(--muted); transition: all 0.2s; font-family: 'DM Mono', monospace;
+  border: none; background: none;
+}
+.tab.active { background: var(--surface2); color: var(--accent); border: 1px solid var(--border); }
+
+/* Panels */
+.panel { display: none; }
+.panel.active { display: block; }
+
+/* ── TIMER PANEL ── */
+.bolt-intro {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 16px 20px;
+  margin-bottom: 20px;
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.8;
+}
+.bolt-intro span { color: var(--accent); }
+
+.timer-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 32px 24px;
+  text-align: center;
+  margin-bottom: 16px;
+  position: relative;
+  overflow: hidden;
+}
+
+.timer-card::before {
+  content: '';
+  position: absolute;
+  top: -50%; left: -50%;
+  width: 200%; height: 200%;
+  background: conic-gradient(from 0deg, transparent 340deg, rgba(0,212,255,0.03) 360deg);
+  animation: rotate 8s linear infinite;
+  pointer-events: none;
+}
+@keyframes rotate { to { transform: rotate(360deg); } }
+
+.phase-label {
+  font-size: 10px; letter-spacing: 3px; text-transform: uppercase;
+  color: var(--muted); margin-bottom: 12px;
+}
+
+.timer-display {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 96px;
+  line-height: 1;
+  letter-spacing: 2px;
+  color: var(--accent);
+  transition: color 0.3s;
+  position: relative;
+  z-index: 1;
+}
+
+.timer-display.running { color: var(--green); }
+.timer-display.stopped { color: var(--accent2); }
+
+.timer-unit { font-size: 16px; color: var(--muted); letter-spacing: 2px; margin-top: 4px; }
+
+.phase-desc {
+  font-size: 12px; color: var(--muted); margin-top: 16px;
+  min-height: 20px; transition: all 0.3s;
+}
+
+/* Big start button */
+.btn-start {
+  width: 100%; padding: 20px;
+  background: linear-gradient(135deg, var(--accent), #0099bb);
+  border: none; border-radius: 16px;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 28px; letter-spacing: 3px;
+  color: #000; cursor: pointer;
+  transition: all 0.2s;
+  margin-bottom: 12px;
+  box-shadow: 0 0 30px rgba(0,212,255,0.2);
+}
+.btn-start:active { transform: scale(0.97); }
+.btn-start.measuring {
+  background: linear-gradient(135deg, var(--green), #00aa55);
+  box-shadow: 0 0 30px rgba(0,255,136,0.3);
+}
+
+.btn-stop {
+  width: 100%; padding: 16px;
+  background: var(--surface2);
+  border: 1px solid var(--accent2);
+  border-radius: 14px;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 24px; letter-spacing: 3px;
+  color: var(--accent2); cursor: pointer;
+  transition: all 0.2s;
+  display: none;
+}
+.btn-stop.visible { display: block; }
+.btn-stop:active { transform: scale(0.97); }
+
+/* Result card */
+.result-card {
+  background: var(--surface2);
+  border: 1px solid var(--green);
+  border-radius: 16px;
+  padding: 20px;
+  text-align: center;
+  margin-bottom: 16px;
+  display: none;
+  animation: fadeIn 0.4s ease;
+}
+.result-card.visible { display: block; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+.result-score {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 72px; color: var(--green);
+  line-height: 1;
+}
+.result-label { font-size: 10px; color: var(--muted); letter-spacing: 2px; text-transform: uppercase; }
+.result-zone {
+  margin-top: 12px; padding: 8px 16px;
+  border-radius: 8px; font-size: 12px;
+  display: inline-block;
+}
+
+.note-input {
+  width: 100%; margin-top: 12px;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 10px; padding: 10px 14px;
+  color: var(--text); font-family: 'DM Mono', monospace; font-size: 12px;
+  resize: none;
+}
+.note-input::placeholder { color: var(--muted); }
+
+.btn-save {
+  width: 100%; margin-top: 10px; padding: 14px;
+  background: var(--surface2); border: 1px solid var(--green);
+  border-radius: 12px; color: var(--green);
+  font-family: 'Bebas Neue', sans-serif; font-size: 22px; letter-spacing: 3px;
+  cursor: pointer; transition: all 0.2s;
+}
+.btn-save:active { transform: scale(0.97); }
+
+/* ── HISTORY PANEL ── */
+.history-item {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px 16px;
+  margin-bottom: 10px;
+  display: flex; align-items: center; gap: 14px;
+}
+.hi-score {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 36px; min-width: 60px; text-align: center;
+}
+.hi-info { flex: 1; }
+.hi-date { font-size: 10px; color: var(--muted); letter-spacing: 1px; }
+.hi-note { font-size: 11px; color: var(--text); margin-top: 3px; }
+.hi-zone { font-size: 9px; letter-spacing: 1px; text-transform: uppercase; margin-top: 4px; }
+
+.empty-state { text-align: center; color: var(--muted); padding: 40px 20px; font-size: 12px; line-height: 2; }
+
+/* ── ANALYSE PANEL ── */
+.period-toggle { display: flex; gap: 8px; margin-bottom: 20px; }
+.period-btn {
+  flex: 1; padding: 10px; border-radius: 10px;
+  background: var(--surface); border: 1px solid var(--border);
+  color: var(--muted); font-family: 'DM Mono', monospace; font-size: 11px;
+  cursor: pointer; transition: all 0.2s; text-transform: uppercase; letter-spacing: 1px;
+}
+.period-btn.active { border-color: var(--accent); color: var(--accent); background: var(--surface2); }
+
+.stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
+.stat-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 14px; padding: 16px;
+}
+.stat-val {
+  font-family: 'Bebas Neue', sans-serif; font-size: 36px;
+  line-height: 1; margin-bottom: 4px;
+}
+.stat-lbl { font-size: 9px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; }
+
+.chart-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 16px; padding: 20px; margin-bottom: 16px;
+}
+.chart-title { font-size: 10px; color: var(--muted); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 16px; }
+
+.bar-chart { display: flex; align-items: flex-end; gap: 6px; height: 120px; }
+.bar-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; }
+.bar-fill {
+  width: 100%; border-radius: 6px 6px 0 0;
+  transition: height 0.6s cubic-bezier(0.4,0,0.2,1);
+  min-height: 4px;
+}
+.bar-lbl { font-size: 9px; color: var(--muted); text-align: center; }
+.bar-val { font-size: 10px; font-weight: 500; }
+
+/* Zone guide */
+.zone-guide { margin-top: 16px; }
+.zone-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 0; border-bottom: 1px solid var(--border);
+  font-size: 11px;
+}
+.zone-row:last-child { border-bottom: none; }
+.zone-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.zone-range { color: var(--muted); font-size: 10px; margin-left: auto; }
+
+/* ── REMINDER PANEL ── */
+.reminder-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 16px; padding: 20px; margin-bottom: 16px;
+}
+.reminder-title { font-size: 10px; color: var(--muted); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 16px; }
+
+.time-input {
+  width: 100%; background: var(--surface2); border: 1px solid var(--border);
+  border-radius: 10px; padding: 14px; color: var(--text);
+  font-family: 'DM Mono', monospace; font-size: 24px; text-align: center;
+  margin-bottom: 12px;
+}
+
+.btn-remind {
+  width: 100%; padding: 14px;
+  background: linear-gradient(135deg, var(--accent2), #cc4400);
+  border: none; border-radius: 12px;
+  font-family: 'Bebas Neue', sans-serif; font-size: 22px; letter-spacing: 3px;
+  color: #fff; cursor: pointer; transition: all 0.2s;
+  margin-bottom: 10px;
+}
+.btn-remind:active { transform: scale(0.97); }
+
+.reminder-info {
+  font-size: 11px; color: var(--muted); line-height: 1.8;
+  background: var(--surface2); border-radius: 10px; padding: 12px;
+}
+.reminder-info span { color: var(--accent); }
+
+.notif-status {
+  padding: 12px 16px; border-radius: 10px; font-size: 11px;
+  margin-bottom: 12px; display: none;
+}
+.notif-status.ok { background: rgba(0,255,136,0.08); border: 1px solid var(--green); color: var(--green); display: block; }
+.notif-status.err { background: rgba(255,59,92,0.08); border: 1px solid var(--red); color: var(--red); display: block; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="header">
+    <h1>BOLT</h1>
+    <div class="sub">Body Oxygen Level Test · Tracker</div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('timer',this)">⏱ Messen</button>
+    <button class="tab" onclick="switchTab('history',this)">📋 Verlauf</button>
+    <button class="tab" onclick="switchTab('analyse',this)">📊 Analyse</button>
+    <button class="tab" onclick="switchTab('reminder',this)">🔔 Erinnerung</button>
+  </div>
+
+  <!-- ══ TIMER ══ -->
+  <div class="panel active" id="panel-timer">
+    <div class="bolt-intro">
+      <span>So misst du den BOLT-Score:</span><br>
+      1. Normal einatmen, dann <span>normal ausatmen</span><br>
+      2. Nase zuhalten<br>
+      3. Timer läuft – warte auf den <span>ersten Atemreiz</span><br>
+      4. Beim ersten Drang zu atmen → stoppen
+    </div>
+
+    <div class="timer-card">
+      <div class="phase-label" id="phaseLabel">Bereit</div>
+      <div class="timer-display" id="timerDisplay">00</div>
+      <div class="timer-unit">Sekunden</div>
+      <div class="phase-desc" id="phaseDesc">Tippe auf START wenn du bereit bist</div>
+    </div>
+
+    <button class="btn-start" id="btnStart" onclick="startMeasure()">START</button>
+    <button class="btn-stop visible" id="btnStop" onclick="stopMeasure()" style="display:none">ERSTEN ATEMREIZ GESPÜRT</button>
+
+    <div class="result-card" id="resultCard">
+      <div class="result-label">Dein BOLT-Score</div>
+      <div class="result-score" id="resultScore">0</div>
+      <div class="result-label">Sekunden</div>
+      <div class="result-zone" id="resultZone"></div>
+      <textarea class="note-input" id="noteInput" rows="2" placeholder="Notiz (optional): Wie war der Tag, Schlaf, Stress..."></textarea>
+      <button class="btn-save" onclick="saveResult()">💾 SPEICHERN</button>
+    </div>
+  </div>
+
+  <!-- ══ HISTORY ══ -->
+  <div class="panel" id="panel-history">
+    <div id="historyList"></div>
+  </div>
+
+  <!-- ══ ANALYSE ══ -->
+  <div class="panel" id="panel-analyse">
+    <div class="period-toggle">
+      <button class="period-btn active" onclick="setPeriod('week',this)">Diese Woche</button>
+      <button class="period-btn" onclick="setPeriod('month',this)">Dieser Monat</button>
+      <button class="period-btn" onclick="setPeriod('all',this)">Gesamt</button>
+    </div>
+
+    <div class="stat-grid">
+      <div class="stat-card">
+        <div class="stat-val" id="statAvg" style="color:var(--accent)">—</div>
+        <div class="stat-lbl">Durchschnitt (s)</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val" id="statBest" style="color:var(--green)">—</div>
+        <div class="stat-lbl">Bester Wert (s)</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val" id="statCount" style="color:var(--yellow)">—</div>
+        <div class="stat-lbl">Messungen</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val" id="statTrend" style="color:var(--accent2)">—</div>
+        <div class="stat-lbl">Trend</div>
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-title">Verlauf</div>
+      <div class="bar-chart" id="barChart"></div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-title">BOLT Zonen</div>
+      <div class="zone-guide">
+        <div class="zone-row"><div class="zone-dot" style="background:#ff3b5c"></div><div>Unter 10 s – sehr niedrig, dringende Arbeit nötig</div><div class="zone-range">&lt;10s</div></div>
+        <div class="zone-row"><div class="zone-dot" style="background:#ff8c42"></div><div>10–20 s – niedrig, regelmäßiges Training</div><div class="zone-range">10–20s</div></div>
+        <div class="zone-row"><div class="zone-dot" style="background:#ffd600"></div><div>20–30 s – mittel, gute Basis</div><div class="zone-range">20–30s</div></div>
+        <div class="zone-row"><div class="zone-dot" style="background:#00d4ff"></div><div>30–40 s – gut, athletisches Niveau</div><div class="zone-range">30–40s</div></div>
+        <div class="zone-row"><div class="zone-dot" style="background:#00ff88"></div><div>40+ s – ausgezeichnet, optimale CO₂-Toleranz</div><div class="zone-range">40+s</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ REMINDER ══ -->
+  <div class="panel" id="panel-reminder">
+    <div class="reminder-card">
+      <div class="reminder-title">Tägliche Erinnerung</div>
+      <div class="notif-status" id="notifStatus"></div>
+      <input type="time" class="time-input" id="reminderTime" value="07:00">
+      <button class="btn-remind" onclick="setReminder()">🔔 ERINNERUNG SETZEN</button>
+      <div class="reminder-info">
+        Tippe jeden Morgen auf die Benachrichtigung → diese App öffnet sich direkt → sofort messen.<br><br>
+        <span>Tipp:</span> Immer zur gleichen Zeit und unter gleichen Bedingungen messen (morgens, nüchtern, vor Sport) für vergleichbare Werte.
+      </div>
+    </div>
+
+    <div class="reminder-card">
+      <div class="reminder-title">Aktive Erinnerungen</div>
+      <div id="activeReminders" style="color:var(--muted);font-size:12px;line-height:2">
+        Noch keine Erinnerung gesetzt.
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ── Storage ──
+function getEntries() {
+  try { return JSON.parse(localStorage.getItem('bolt_entries') || '[]'); } catch { return []; }
+}
+function saveEntries(arr) {
+  localStorage.setItem('bolt_entries', JSON.stringify(arr));
+}
+
+// ── Zone ──
+function getZone(s) {
+  if (s < 10)  return { label: 'Sehr niedrig', color: '#ff3b5c', bg: 'rgba(255,59,92,0.12)' };
+  if (s < 20)  return { label: 'Niedrig',      color: '#ff8c42', bg: 'rgba(255,140,66,0.12)' };
+  if (s < 30)  return { label: 'Mittel',        color: '#ffd600', bg: 'rgba(255,214,0,0.12)' };
+  if (s < 40)  return { label: 'Gut',           color: '#00d4ff', bg: 'rgba(0,212,255,0.12)' };
+  return               { label: 'Ausgezeichnet', color: '#00ff88', bg: 'rgba(0,255,136,0.12)' };
+}
+
+// ── Timer logic ──
+let timerInterval = null;
+let seconds = 0;
+let measuring = false;
+let currentScore = 0;
+
+function startMeasure() {
+  seconds = 0;
+  measuring = true;
+  document.getElementById('timerDisplay').textContent = '00';
+  document.getElementById('timerDisplay').className = 'timer-display running';
+  document.getElementById('phaseLabel').textContent = 'Atem anhalten...';
+  document.getElementById('phaseDesc').textContent = 'Nase zuhalten – warte auf ersten Atemreiz';
+  document.getElementById('btnStart').style.display = 'none';
+  document.getElementById('btnStop').style.display = 'block';
+  document.getElementById('resultCard').classList.remove('visible');
+
+  timerInterval = setInterval(() => {
+    seconds++;
+    document.getElementById('timerDisplay').textContent = seconds < 10 ? '0' + seconds : seconds;
+  }, 1000);
+}
+
+function stopMeasure() {
+  clearInterval(timerInterval);
+  measuring = false;
+  currentScore = seconds;
+  const zone = getZone(seconds);
+
+  document.getElementById('timerDisplay').textContent = seconds < 10 ? '0' + seconds : seconds;
+  document.getElementById('timerDisplay').className = 'timer-display stopped';
+  document.getElementById('phaseLabel').textContent = 'Ergebnis';
+  document.getElementById('phaseDesc').textContent = '';
+  document.getElementById('btnStart').style.display = 'block';
+  document.getElementById('btnStart').textContent = 'NEU MESSEN';
+  document.getElementById('btnStop').style.display = 'none';
+
+  document.getElementById('resultScore').textContent = seconds;
+  const zoneEl = document.getElementById('resultZone');
+  zoneEl.textContent = zone.label;
+  zoneEl.style.background = zone.bg;
+  zoneEl.style.color = zone.color;
+  zoneEl.style.border = '1px solid ' + zone.color;
+
+  document.getElementById('resultCard').classList.add('visible');
+  document.getElementById('noteInput').value = '';
+}
+
+function saveResult() {
+  const note = document.getElementById('noteInput').value.trim();
+  const entries = getEntries();
+  entries.unshift({
+    score: currentScore,
+    note: note,
+    date: new Date().toISOString()
+  });
+  saveEntries(entries);
+  document.getElementById('resultCard').classList.remove('visible');
+  document.getElementById('btnStart').textContent = 'START';
+  document.getElementById('timerDisplay').textContent = '00';
+  document.getElementById('timerDisplay').className = 'timer-display';
+  document.getElementById('phaseLabel').textContent = 'Bereit';
+  document.getElementById('phaseDesc').textContent = 'Tippe auf START wenn du bereit bist';
+  alert('✓ Gespeichert!');
+}
+
+// ── History ──
+function renderHistory() {
+  const entries = getEntries();
+  const el = document.getElementById('historyList');
+  if (!entries.length) {
+    el.innerHTML = '<div class="empty-state">Noch keine Messungen.<br>Geh zum Tab "Messen" und starte deinen ersten BOLT-Test.</div>';
+    return;
+  }
+  el.innerHTML = entries.map(e => {
+    const zone = getZone(e.score);
+    const d = new Date(e.date);
+    const dateStr = d.toLocaleDateString('de-DE', { weekday:'short', day:'2-digit', month:'2-digit', year:'2-digit' });
+    const timeStr = d.toLocaleTimeString('de-DE', { hour:'2-digit', minute:'2-digit' });
+    return `<div class="history-item">
+      <div class="hi-score" style="color:${zone.color}">${e.score}s</div>
+      <div class="hi-info">
+        <div class="hi-date">${dateStr} · ${timeStr}</div>
+        ${e.note ? `<div class="hi-note">${e.note}</div>` : ''}
+        <div class="hi-zone" style="color:${zone.color}">${zone.label}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ── Analyse ──
+let currentPeriod = 'week';
+
+function setPeriod(p, btn) {
+  currentPeriod = p;
+  document.querySelectorAll('.period-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderAnalyse();
+}
+
+function getFilteredEntries(period) {
+  const all = getEntries();
+  const now = new Date();
+  if (period === 'week') {
+    const start = new Date(now); start.setDate(now.getDate() - 7);
+    return all.filter(e => new Date(e.date) >= start);
+  }
+  if (period === 'month') {
+    const start = new Date(now); start.setDate(now.getDate() - 30);
+    return all.filter(e => new Date(e.date) >= start);
+  }
+  return all;
+}
+
+function renderAnalyse() {
+  const entries = getFilteredEntries(currentPeriod);
+
+  if (!entries.length) {
+    document.getElementById('statAvg').textContent = '—';
+    document.getElementById('statBest').textContent = '—';
+    document.getElementById('statCount').textContent = '0';
+    document.getElementById('statTrend').textContent = '—';
+    document.getElementById('barChart').innerHTML = '<div style="color:var(--muted);font-size:11px;width:100%;text-align:center;padding:20px">Noch keine Daten</div>';
+    return;
+  }
+
+  const scores = entries.map(e => e.score);
+  const avg = Math.round(scores.reduce((a,b)=>a+b,0)/scores.length);
+  const best = Math.max(...scores);
+  const trend = scores.length >= 2 ? scores[0] - scores[scores.length-1] : 0;
+
+  document.getElementById('statAvg').textContent = avg + 's';
+  document.getElementById('statBest').textContent = best + 's';
+  document.getElementById('statCount').textContent = scores.length;
+  const trendEl = document.getElementById('statTrend');
+  trendEl.textContent = trend > 0 ? '+' + trend + 's' : trend + 's';
+  trendEl.style.color = trend >= 0 ? 'var(--green)' : 'var(--red)';
+
+  // Bar chart – last 10
+  const chartEntries = [...entries].reverse().slice(-10);
+  const maxScore = Math.max(...chartEntries.map(e=>e.score), 40);
+  const chart = document.getElementById('barChart');
+  chart.innerHTML = chartEntries.map(e => {
+    const zone = getZone(e.score);
+    const h = Math.max(8, (e.score / maxScore) * 100);
+    const d = new Date(e.date);
+    const lbl = d.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'});
+    return `<div class="bar-wrap">
+      <div class="bar-val" style="color:${zone.color}">${e.score}</div>
+      <div style="flex:1;display:flex;align-items:flex-end;width:100%">
+        <div class="bar-fill" style="height:${h}%;background:${zone.color};opacity:0.85"></div>
+      </div>
+      <div class="bar-lbl">${lbl}</div>
+    </div>`;
+  }).join('');
+}
+
+// ── Reminder (Web Notifications) ──
+let reminderTimeout = null;
+
+function setReminder() {
+  const timeVal = document.getElementById('reminderTime').value;
+  if (!timeVal) return;
+
+  const statusEl = document.getElementById('notifStatus');
+
+  if (!('Notification' in window)) {
+    statusEl.className = 'notif-status err';
+    statusEl.textContent = '⚠ Dein Browser unterstützt keine Benachrichtigungen. Füge diese Seite zum Homescreen hinzu für beste Erfahrung.';
+    showActiveReminder(timeVal);
+    return;
+  }
+
+  Notification.requestPermission().then(perm => {
+    if (perm === 'granted') {
+      statusEl.className = 'notif-status ok';
+      statusEl.textContent = '✓ Erinnerung gesetzt für ' + timeVal + ' Uhr täglich!';
+      localStorage.setItem('bolt_reminder', timeVal);
+      scheduleNotification(timeVal);
+      showActiveReminder(timeVal);
+    } else {
+      statusEl.className = 'notif-status err';
+      statusEl.textContent = '⚠ Benachrichtigungen wurden blockiert. Bitte in den Browser-Einstellungen erlauben.';
+      showActiveReminder(timeVal);
+    }
+  });
+}
+
+function scheduleNotification(timeVal) {
+  if (reminderTimeout) clearTimeout(reminderTimeout);
+  const [h, m] = timeVal.split(':').map(Number);
+  const now = new Date();
+  const next = new Date();
+  next.setHours(h, m, 0, 0);
+  if (next <= now) next.setDate(next.getDate() + 1);
+  const ms = next - now;
+
+  reminderTimeout = setTimeout(() => {
+    new Notification('⏱ BOLT-Score messen!', {
+      body: 'Zeit für deine tägliche BOLT-Messung. Tippe hier um die App zu öffnen.',
+      icon: '🫁'
+    });
+    scheduleNotification(timeVal); // reschedule for next day
+  }, ms);
+}
+
+function showActiveReminder(timeVal) {
+  document.getElementById('activeReminders').innerHTML =
+    `<div style="display:flex;align-items:center;gap:10px;padding:8px 0">
+      <span style="color:var(--accent2);font-size:18px">🔔</span>
+      <span>Täglich um <strong style="color:var(--text)">${timeVal} Uhr</strong></span>
+    </div>`;
+}
+
+// ── Tab switching ──
+function switchTab(name, el) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('panel-' + name).classList.add('active');
+  if (name === 'history') renderHistory();
+  if (name === 'analyse') renderAnalyse();
+}
+
+// ── Init ──
+window.addEventListener('load', () => {
+  const saved = localStorage.getItem('bolt_reminder');
+  if (saved) {
+    document.getElementById('reminderTime').value = saved;
+    showActiveReminder(saved);
+    if (Notification.permission === 'granted') scheduleNotification(saved);
+  }
+});
+</script>
+</body>
+</html>
